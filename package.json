@@ -1,0 +1,19 @@
+{
+  "name": "scheme-sahayak",
+  "version": "1.0.0",
+  "description": "Voice-first government scheme eligibility agent for India",
+  "main": "index.js",
+  "type": "module",
+  "scripts": {
+    "start": "node index.js",
+    "api": "node server.js",
+    "demo-farmer": "node demo.js farmer",
+    "demo-student": "node demo.js student",
+    "demo-widow": "node demo.js widow",
+    "demo-all": "node demo.js all"
+  },
+  "dependencies": {
+    "cors": "^2.8.6",
+    "express": "^5.2.1"
+  }
+}
