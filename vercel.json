@@ -1,0 +1,9 @@
+{
+  "rewrites": [
+    { "source": "/api/sahayak/(.*)", "destination": "/api/sahayak" },
+    { "source": "/(.*)", "destination": "/frontend/index.html" }
+  ],
+  "functions": {
+    "api/sahayak.js": { "maxDuration": 10 }
+  }
+}
