@@ -1,6 +1,4 @@
 {
-  "buildCommand": "cd app && npm run build",
-  "outputDirectory": "dist",
   "rewrites": [
     { "source": "/api/sahayak(/.*)?$", "destination": "/api/sahayak" }
   ],

@@ -1,4 +1,4 @@
-const API = import.meta.env.VITE_API_URL || '/api/sahayak';
+const API = '/api/sahayak';
 
 export async function matchSchemes(profile) {
   const res = await fetch(`${API}/match`, {
