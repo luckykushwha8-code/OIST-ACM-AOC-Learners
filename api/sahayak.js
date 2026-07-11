@@ -38,46 +38,64 @@ function matchSchemes(profile) {
   return { matched: matched.slice(0, 20), maybe, totalSchemes: schemes.length, counts: { matched: matched.length, maybe: maybe.length } };
 }
 
-export default async function handler(req, res) {
-  const { pathname } = new URL(req.url, 'http://localhost');
-  const path = pathname.replace('/api/sahayak', '').replace(/\/$/, '') || '/';
+function parseBody(req) {
+  return new Promise((resolve) => {
+    let body = '';
+    req.on('data', chunk => body += chunk);
+    req.on('end', () => {
+      try { resolve(JSON.parse(body)); }
+      catch { resolve({}); }
+    });
+  });
+}
 
-  res.setHeader('Access-Control-Allow-Origin', '*');
+export default async function handler(req, res) {
+  const origin = req.headers.origin || '*';
+  res.setHeader('Access-Control-Allow-Origin', origin);
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  res.setHeader('Access-Control-Allow-Credentials', 'true');
   if (req.method === 'OPTIONS') return res.status(200).end();
 
+  const path = (req.url || '').replace(/^\/api\/sahayak/, '').replace(/\/$/, '') || '/';
+  const query = Object.fromEntries(new URL(req.url, 'http://localhost').searchParams);
+
   try {
-    if (path === '/health') {
-      return res.json({ status: 'ok', schemes: schemes.length });
-    }
+    if (path === '/health') return res.json({ status: 'ok', schemes: schemes.length });
+
     if (path === '/stats') {
       const categories = {};
       for (const s of schemes) for (const cat of s.category) categories[cat] = (categories[cat] || 0) + 1;
       return res.json({ total: schemes.length, categories });
     }
+
     if (path === '/schemes') {
-      const page = parseInt(req.query.page) || 1;
-      const limit = parseInt(req.query.limit) || 20;
+      const page = parseInt(query.page) || 1;
+      const limit = parseInt(query.limit) || 20;
       const start = (page - 1) * limit;
       const sliced = schemes.slice(start, start + limit);
       return res.json({ schemes: sliced.map(s => ({ id: s.id, name: s.name, category: s.category, benefit: s.benefit, description: s.description })), total: schemes.length, page, totalPages: Math.ceil(schemes.length / limit) });
     }
+
     if (path.startsWith('/scheme/')) {
       const id = path.split('/')[2];
       const scheme = schemes.find(s => s.id === id);
       if (!scheme) return res.status(404).json({ error: 'Not found' });
       return res.json({ scheme });
     }
-    if (path === '/match' && req.method === 'POST') {
-      const { age, state, income, occupation, gender, need } = req.body || {};
+
+    if (path === '/match') {
+      const body = req.method === 'POST' ? await parseBody(req) : query;
+      const { age, state, income, occupation, gender, need } = body;
       if (!age || !state || income === undefined || !occupation || !gender || !need) {
         return res.status(400).json({ error: 'Missing fields' });
       }
       return res.json(matchSchemes({ age: Number(age), state, income: Number(income), occupation, gender, need }));
     }
-    if (path === '/explain' && req.method === 'POST') {
-      const { schemeIds } = req.body || {};
+
+    if (path === '/explain') {
+      const body = req.method === 'POST' ? await parseBody(req) : query;
+      const { schemeIds } = body;
       if (!Array.isArray(schemeIds)) return res.status(400).json({ error: 'schemeIds required' });
       const explanations = schemeIds.map(id => {
         const s = schemes.find(x => x.id === id);
@@ -86,11 +104,11 @@ export default async function handler(req, res) {
         const parts = [];
         if (el.minAge !== null) parts.push(`Min age: ${el.minAge}`);
         if (el.maxAge !== null) parts.push(`Max age: ${el.maxAge}`);
-        if (el.maxAnnualIncome !== null) parts.push(`Income limit: Rs.${el.maxAnnualIncome.toLocaleString('en-IN')}`);
         return { name: s.name, description: s.description, benefit: s.benefit, documents: s.documents, applicationProcess: s.applicationProcess, officialLink: s.officialLink, eligibilitySummary: parts.join(' | ') };
       }).filter(Boolean);
       return res.json({ explanations });
     }
+
     res.status(404).json({ error: 'Not found' });
   } catch (err) {
     res.status(500).json({ error: err.message });
