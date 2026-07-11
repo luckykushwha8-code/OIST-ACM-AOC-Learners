@@ -1,9 +1,4 @@
-import { readFileSync } from 'fs';
-import { join, dirname } from 'path';
-import { fileURLToPath } from 'url';
-
-const __dirname = dirname(fileURLToPath(import.meta.url));
-const schemes = JSON.parse(readFileSync(join(__dirname, '..', 'data', 'schemes.json'), 'utf-8'));
+import { schemes } from './schemes.js';
 
 function matchSchemes(profile) {
   const scored = schemes.map(scheme => {
