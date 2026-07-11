@@ -1,4 +1,4 @@
-export const schemes = [
+[
   {
     "id": "pm-kisan",
     "name": "PM-Kisan Samman Nidhi (PM-KISAN)",
@@ -4939,4 +4939,4 @@ export const schemes = [
       "isWidow": false
     }
   }
-];
+]

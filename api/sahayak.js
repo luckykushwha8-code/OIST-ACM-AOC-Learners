@@ -1,4 +1,9 @@
-import { schemes } from './schemes.js';
+import { readFileSync } from 'fs';
+import { join, dirname } from 'path';
+import { fileURLToPath } from 'url';
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const schemes = JSON.parse(readFileSync(join(__dirname, 'schemes.json'), 'utf-8'));
 
 function matchSchemes(profile) {
   const scored = schemes.map(scheme => {
@@ -97,8 +102,8 @@ export default async function handler(req, res) {
         if (!s) return null;
         const el = s.eligibility;
         const parts = [];
-        if (el.minAge !== null) parts.push(`Min age: ${el.minAge}`);
-        if (el.maxAge !== null) parts.push(`Max age: ${el.maxAge}`);
+        if (el.minAge !== null) parts.push('Min age: ' + el.minAge);
+        if (el.maxAge !== null) parts.push('Max age: ' + el.maxAge);
         return { name: s.name, description: s.description, benefit: s.benefit, documents: s.documents, applicationProcess: s.applicationProcess, officialLink: s.officialLink, eligibilitySummary: parts.join(' | ') };
       }).filter(Boolean);
       return res.json({ explanations });
