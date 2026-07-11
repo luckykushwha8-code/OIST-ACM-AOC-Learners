@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Scheme Sahayak</title>
+<script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-50 min-h-screen">
+<div id="app" class="max-w-2xl mx-auto p-4 py-8"></div>
+<script>
+const API = '/api/sahayak';
+const fields = [
+  { key: 'name', label: 'Name', type: 'text' },
+  { key: 'age', label: 'Age', type: 'number' },
+  { key: 'state', label: 'State', type: 'text' },
+  { key: 'occupation', label: 'Occupation', type: 'text' },
+  { key: 'income', label: 'Annual Income (Rs)', type: 'number' },
+  { key: 'gender', label: 'Gender', type: 'select', options: ['male', 'female', 'other'] },
+  { key: 'need', label: 'I need help with', type: 'select', options: ['education', 'health', 'farming', 'housing', 'business', 'pension', 'employment'] },
+];
+
+let state = { step: 0, form: {}, results: null, loading: false, detail: null };
+const app = document.getElementById('app');
+
+function render() {
+  const { step, form, results, loading, detail } = state;
+  const f = fields[step];
+  const val = form[f?.key] || '';
+
+  if (detail) {
+    const el = detail.eligibility || {};
+    app.innerHTML = `
+      <button onclick="back()" class="text-green-700 mb-4">&larr; Back</button>
+      <div class="bg-white p-6 rounded-xl border">
+        <h1 class="text-2xl font-bold mb-2">${detail.name}</h1>
+        <p class="text-gray-600 mb-4">${detail.description}</p>
+        <div class="bg-green-50 p-4 rounded-lg mb-4"><strong>Benefit:</strong> ${detail.benefit}</div>
+        <div class="grid grid-cols-2 gap-3">
+          ${el.minAge != null ? `<div class="bg-gray-50 p-3 rounded"><p class="text-xs text-gray-500">Min Age</p><p class="font-bold">${el.minAge}</p></div>` : ''}
+          ${el.maxAge != null ? `<div class="bg-gray-50 p-3 rounded"><p class="text-xs text-gray-500">Max Age</p><p class="font-bold">${el.maxAge}</p></div>` : ''}
+          ${el.maxAnnualIncome != null ? `<div class="bg-gray-50 p-3 rounded"><p class="text-xs text-gray-500">Max Income</p><p class="font-bold">Rs ${Number(el.maxAnnualIncome).toLocaleString('en-IN')}</p></div>` : ''}
+        </div>
+        ${detail.officialLink ? `<a href="${detail.officialLink}" target="_blank" class="inline-block mt-4 bg-green-700 text-white px-5 py-2 rounded-lg font-semibold">Visit Official Site &rarr;</a>` : ''}
+      </div>`;
+    return;
+  }
+
+  if (results) {
+    app.innerHTML = `
+      <button onclick="state.results=null;state.step=0;state.form={};render()" class="text-green-700 mb-4">&larr; Start Over</button>
+      <div class="bg-green-50 p-6 rounded-xl text-center mb-6">
+        <h2 class="text-xl font-bold">${form.name}, we found ${results.counts.matched} schemes!</h2>
+        <p class="text-green-700 font-medium">Checked ${results.totalSchemes} schemes</p>
+      </div>
+      <div class="space-y-3">
+        ${results.matched.map(s => `
+          <div onclick="openDetail('${s.scheme.id}')" class="bg-white p-4 rounded-xl border cursor-pointer hover:shadow transition">
+            <div class="flex justify-between items-center"><strong>${s.scheme.name}</strong><span class="bg-green-50 text-green-700 px-2 py-0.5 rounded-full text-xs font-semibold">${s.score}</span></div>
+            <p class="text-gray-500 text-sm mt-1">${(s.scheme.description||'').substring(0,200)}...</p>
+          </div>`).join('')}
+      </div>`;
+    return;
+  }
+
+  const pct = ((step + 1) / fields.length * 100);
+  const canProceed = f.type === 'select' ? val : val.trim() !== '' && (f.type !== 'number' || Number(val) > 0);
+
+  app.innerHTML = `
+    <div class="text-center mb-8"><h1 class="text-3xl font-bold">Scheme Sahayak</h1><p class="text-gray-500">Find government schemes you're eligible for</p></div>
+    <div class="bg-white p-8 rounded-xl border">
+      <div class="h-1 bg-gray-200 rounded mb-6"><div class="h-1 bg-green-700 rounded transition-all" style="width:${pct}%"></div></div>
+      <p class="text-xs text-gray-400 text-center mb-4">Question ${step + 1} of ${fields.length}</p>
+      <h2 class="text-xl text-center mb-5">${f.label}</h2>
+      ${f.type === 'select' ? `
+        <div class="grid grid-cols-2 gap-2">
+          ${f.options.map(o => `<button onclick="setVal('${o}')" class="p-3 rounded-lg border-2 font-medium capitalize ${val === o ? 'border-green-700 bg-green-50 text-green-700' : 'border-gray-200 hover:border-gray-300'}">${o}</button>`).join('')}
+        </div>` : `
+        <input type="${f.type}" value="${val}" oninput="setVal(this.value)" onkeydown="if(event.key==='Enter' && ${canProceed}) nextStep()" placeholder="Enter your ${f.key}" class="w-full p-3 border-2 border-gray-200 rounded-lg text-lg outline-none focus:border-green-700" autofocus>`}
+      <div class="flex justify-between mt-6">
+        <button onclick="prevStep()" ${step === 0 ? 'disabled' : ''} class="px-6 py-2.5 rounded-lg font-semibold ${step === 0 ? 'bg-gray-100 text-gray-300 cursor-not-allowed' : 'bg-gray-200 text-gray-700 hover:bg-gray-300'}">&larr; Previous</button>
+        ${step < fields.length - 1 ? `
+          <button onclick="nextStep()" ${canProceed ? '' : 'disabled'} class="px-6 py-2.5 rounded-lg font-semibold ${canProceed ? 'bg-green-700 text-white hover:bg-green-800' : 'bg-gray-200 text-gray-300 cursor-not-allowed'}">Next &rarr;</button>` : `
+          <button onclick="submitForm()" ${canProceed && !loading ? '' : 'disabled'} class="px-6 py-2.5 rounded-lg font-semibold ${canProceed && !loading ? 'bg-green-700 text-white hover:bg-green-800' : 'bg-gray-200 text-gray-300 cursor-not-allowed'}">${loading ? 'Finding Schemes...' : 'Find Schemes &rarr;'}</button>`}
+      </div>
+    </div>`;
+}
+
+function setVal(v) { state.form[fields[state.step].key] = v; render(); }
+function nextStep() { if (state.step < fields.length - 1) { state.step++; render(); } }
+function prevStep() { if (state.step > 0) { state.step--; render(); } }
+
+async function submitForm() {
+  state.loading = true; render();
+  const f = state.form;
+  const res = await fetch(API + '/match', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: f.name||'User', age: Number(f.age), state: f.state, occupation: f.occupation, income: Number(f.income), gender: f.gender, need: f.need })
+  });
+  state.results = await res.json();
+  state.loading = false; render();
+}
+
+async function openDetail(id) {
+  const res = await fetch(API + '/scheme/' + id);
+  const data = await res.json();
+  state.detail = data.scheme; render();
+}
+
+function back() { state.detail = null; render(); }
+
+render();
+</script>
+</body>
+</html>
