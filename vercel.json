@@ -1,7 +1,6 @@
 {
   "rewrites": [
-    { "source": "/api/sahayak(/(.*))?", "destination": "/api/sahayak" },
-    { "source": "/(.*)", "destination": "/index.html" }
+    { "source": "/api/sahayak(/.*)?$", "destination": "/api/sahayak" }
   ],
   "functions": {
     "api/sahayak.js": { "maxDuration": 10 }
