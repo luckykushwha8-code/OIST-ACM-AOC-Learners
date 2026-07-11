@@ -7,8 +7,11 @@ import os
 from pathlib import Path
 from typing import Optional
 
-from antigravity import Agent
-from antigravity.tools import ToolContext
+try:
+    from google.antigravity import Agent
+    SDK_AVAILABLE = True
+except (ImportError, Exception):
+    SDK_AVAILABLE = False
 
 
 # Load schemes data
@@ -158,51 +161,33 @@ def explain_scheme(scheme_id: str) -> Optional[dict]:
     return None
 
 
-# === Agent: Intake Specialist ===
-intake_agent = Agent(
-    name="Intake Specialist",
-    instructions="""You are a friendly Hindi/English bilingual assistant for Indian government schemes.
-Your job is to ask the user 7 questions one at a time to build their profile:
-1. Name
-2. Age
-3. State
-4. Occupation
-5. Annual income
-6. Gender (male/female/other)
-7. What they need help with (education/health/farming/housing/business/pension/employment)
-
-Ask one question at a time. Be conversational. After collecting all info, call match_schemes().""",
-    tools=[match_schemes, explain_scheme],
-)
-
-
-# === Agent: Explainer ===
-explainer_agent = Agent(
-    name="Scheme Explainer",
-    instructions="""You explain government schemes in simple Hindi/English.
-Take a scheme's details and present them in an easy-to-understand format:
-- What the scheme is
-- Who it's for
-- Benefits
-- Documents needed
-- How to apply
-Call explain_scheme() to get details, then present them clearly.""",
-    tools=[explain_scheme],
-)
-
-
 if __name__ == "__main__":
     import sys
 
-    if len(sys.argv) > 1 and sys.argv[1] == "intake":
+    if SDK_AVAILABLE and len(sys.argv) > 1 and sys.argv[1] == "agent":
+        intake_agent = Agent(
+            name="Scheme Sahayak Intake Agent",
+            instructions="""You are a friendly Hindi/English bilingual assistant for Indian government schemes.
+Ask the user 7 questions one at a time: name, age, state, occupation, annual income, gender, need.
+After collecting all info, call match_schemes() to find eligible schemes.""",
+            tools=[match_schemes, explain_scheme],
+        )
         intake_agent.run()
-    elif len(sys.argv) > 1 and sys.argv[1] == "explain":
-        explainer_agent.run()
     else:
-        print("Scheme Sahayak Antigravity Agents")
-        print("Usage: python agents/sahayak_agent.py [intake|explain]")
-        print("\nExample - quick match:")
-        result = match_schemes(35, "Uttar Pradesh", 120000, "farmer", "male", "farming")
-        print(f"Found {result['matched_count']} matching schemes out of {result['total_schemes']}")
-        for m in result["matched"][:3]:
-            print(f"  - {m['name']} (score: {m['score']})")
+        print(f"Scheme Sahayak — Google Antigravity Agent")
+        print(f"SDK: {'Available' if SDK_AVAILABLE else 'Not loaded (using standalone mode)'}")
+        print(f"Schemes loaded: {len(SCHEMES)}")
+        print()
+
+        if len(sys.argv) > 1 and sys.argv[1] == "match":
+            result = match_schemes(35, "Uttar Pradesh", 120000, "farmer", "male", "farming")
+        else:
+            result = match_schemes(35, "Uttar Pradesh", 120000, "farmer", "male", "farming")
+
+        print(f"Profile: Farmer, 35, Uttar Pradesh, Rs.1,20,000/yr")
+        print(f"Matched: {result['matched_count']} schemes out of {result['total_schemes']}")
+        print()
+        for m in result["matched"][:5]:
+            print(f"  [{m['score']}] {m['name']}")
+        print()
+        print("Usage: python agents/sahayak_agent.py [match|agent]")
